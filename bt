@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+# @zunder.name   Bluetooth
+# @zunder.prefix bt
+# @zunder.help bt — Bluetooth commands: on/off, scan, devices, discoverable
+# @zunder.help bt on/off — turn Bluetooth on (reconnects the last device) or off, whichever applies
+# @zunder.help bt devices [filter] — paired devices: Enter connects or disconnects, Ctrl+K copies, trusts, refreshes, forgets
+# @zunder.help bt scan [filter] — scan 10 s, then pair or connect a nearby device
+# @zunder.help bt discoverable — let other devices find and pair with this one
+# Bluetooth: the Vicinae "Bluetooth" extension (gelei) and Raycast "Toothpick" on zunder: devices, scan, pair, discoverable. Device list from one BlueZ GetManagedObjects.
+import json, os, sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), "bt.d"))
+import core as C
+import rows as W
+
+
+def show(query):
+    for r in W.render(query):
+        print(json.dumps(r, ensure_ascii=False))
+def request(a):
+    if a[0] == "--pair" and len(a) == 2 and C.valid_mac(a[1]):
+        import agent
+        return agent.pair(a[1])
+    if a[0] == "--act" and C.valid_act(a[1:]):
+        import verbs
+        return verbs.run(*a[1:])
+    C.notify("bt: bad request")
+    sys.exit(2)
+def guarded(fn, *args):
+    try: return fn(*args)
+    except Exception as e:
+        C.report(e)
+        sys.exit(1)
+def main(a):
+    if a == ["--selftest"]:
+        if not sys.stdout.isatty(): sys.exit("bt: --selftest needs a terminal")
+        import selftest
+        selftest.run()
+    elif a == ["--discoverable-helper"]:
+        import agent
+        guarded(agent.helper)
+    elif a == ["--scan-ticker"]:
+        import verbs
+        guarded(verbs.scan_ticker)
+    elif a[:1] in (["--act"], ["--pair"]): guarded(request, a)
+    else: show(a[0] if a else "")
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
